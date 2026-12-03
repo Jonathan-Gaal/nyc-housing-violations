@@ -49,6 +49,8 @@ describe('callGroqStructured', () => {
     expect(body.response_format.type).toBe('json_schema');
     expect(body.response_format.json_schema.strict).toBe(true);
     expect(body.response_format.json_schema.name).toBe('record_report_statements');
+    expect(body.reasoning_effort).toBe('low');
+    expect(body.max_completion_tokens).toBe(4000);
   });
 
   it('(g) honors the GROQ_REPORT_MODEL override', async () => {
@@ -73,9 +75,21 @@ describe('callGroqStructured', () => {
     }
   );
 
-  it('(g) resolves to null when the content is not JSON', async () => {
+  it('(g) rejects when the content is not JSON, so a failed call is never cached', async () => {
     fetchMock.mockResolvedValue(contentResponse('Sure! Here is a summary.'));
-    await expect(callGroqStructured(request)).resolves.toBeNull();
+    await expect(callGroqStructured(request)).rejects.toBeInstanceOf(ModelUnavailableError);
+  });
+
+  it('(g) rejects when the reply was cut off by the token limit', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { choices: [{ finish_reason: 'length', message: { content: '{"statements":[' } }] })
+    );
+    await expect(callGroqStructured(request)).rejects.toBeInstanceOf(ModelUnavailableError);
+  });
+
+  it('(g) rejects when there is no content', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { choices: [{ message: { content: null } }] }));
+    await expect(callGroqStructured(request)).rejects.toBeInstanceOf(ModelUnavailableError);
   });
 
   it('rejects with ModelUnavailableError on a network error and never leaks the key', async () => {

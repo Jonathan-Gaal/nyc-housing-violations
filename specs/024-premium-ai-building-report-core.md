@@ -108,3 +108,10 @@ Per `native_ai/.claude/skills/nextjs-frontend/SKILL.md`:
 ## Assumptions (would invalidate this spec if wrong)
 - `openai/gpt-oss-120b` on Groq honors `response_format` `json_schema` with `strict: true` (per Groq's Structured Outputs docs, 2026-12-03). If not, stop and escalate to the human. Do not silently switch to prose parsing.
 - `violation_id` values are unique strings per building (true: `violations.violation_id` is the primary key in migration 001).
+
+## Review revisions (optimus-prime, 2026-12-03) — supersede the text above where they differ
+- **Failed call is never a "nothing survived" result.** `callGroqStructured` returns `Promise<unknown>` and throws `ModelUnavailableError` for: no content, `finish_reason === 'length'` (cut off), or content that is not JSON. Only a parsed reply reaches `groundReportStatements`, so `UNGROUNDED_FALLBACK_MESSAGE` means the model answered and every statement was dropped. Oracle (g) is updated: non-JSON content, a cut-off reply and empty content each reject with `ModelUnavailableError`.
+- **Token budget named:** `max_completion_tokens: 4000` (`DEFAULT_MAX_COMPLETION_TOKENS`) and `reasoning_effort: 'low'` (`REPORT_REASONING_EFFORT`), because GPT-OSS reasoning tokens count against the limit. Oracle (g) asserts both.
+- **Wording:** the grounding filter's parameter is `rawModelOutput` (Groq returns JSON in `message.content`; there is no tool call).
+- **Types:** `computeViolationFingerprint` takes `FingerprintInput` (a `Pick` of `ViolationRow` with `nov_description: string | null`), so oracle (d) type-checks.
+- **Commits:** `groqClient.test.ts` lands with the client in the same commit.

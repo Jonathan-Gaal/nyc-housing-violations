@@ -11,7 +11,11 @@
 export const GROQ_CHAT_COMPLETIONS_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const DEFAULT_REPORT_MODEL_ID = 'openai/gpt-oss-120b';
 export const MODEL_REQUEST_TIMEOUT_MS = 30_000;
-const DEFAULT_MAX_COMPLETION_TOKENS = 2_000;
+// gpt-oss models are reasoning models: reasoning tokens count against this
+// limit, so it is generous and reasoning_effort is 'low' to keep replies from
+// being cut off (spec 024).
+export const DEFAULT_MAX_COMPLETION_TOKENS = 4_000;
+export const REPORT_REASONING_EFFORT = 'low';
 
 const PLACEHOLDER_MARKERS = ['your_groq_api_key_here'];
 
@@ -41,17 +45,19 @@ export function getReportModelId(): string {
   return override && override.trim().length > 0 ? override.trim() : DEFAULT_REPORT_MODEL_ID;
 }
 
-function readMessageContent(payload: unknown): string | null {
+function readCompletedContent(payload: unknown): string | null {
   if (typeof payload !== 'object' || payload === null) return null;
   const choices = (payload as { choices?: unknown }).choices;
   if (!Array.isArray(choices) || choices.length === 0) return null;
-  const message = (choices[0] as { message?: unknown })?.message;
+  const choice = choices[0] as { message?: unknown; finish_reason?: unknown } | null;
+  if (choice?.finish_reason === 'length') return null;
+  const message = choice?.message;
   if (typeof message !== 'object' || message === null) return null;
   const content = (message as { content?: unknown }).content;
   return typeof content === 'string' && content.length > 0 ? content : null;
 }
 
-export async function callGroqStructured(request: GroqStructuredRequest): Promise<unknown | null> {
+export async function callGroqStructured(request: GroqStructuredRequest): Promise<unknown> {
   const apiKey = process.env.GROQ_API_KEY;
   if (isGroqApiKeyPlaceholder(apiKey)) {
     throw new ModelUnavailableError('GROQ_API_KEY is not configured');
@@ -68,6 +74,7 @@ export async function callGroqStructured(request: GroqStructuredRequest): Promis
       body: JSON.stringify({
         model: getReportModelId(),
         temperature: 0,
+        reasoning_effort: REPORT_REASONING_EFFORT,
         max_completion_tokens: request.maxCompletionTokens ?? DEFAULT_MAX_COMPLETION_TOKENS,
         messages: [
           { role: 'system', content: request.system },
@@ -89,11 +96,13 @@ export async function callGroqStructured(request: GroqStructuredRequest): Promis
     throw new ModelUnavailableError(`HTTP ${response.status}`);
   }
 
-  const content = readMessageContent(await response.json().catch(() => null));
-  if (content === null) return null;
+  const content = readCompletedContent(await response.json().catch(() => null));
+  if (content === null) {
+    throw new ModelUnavailableError('empty or cut-off reply');
+  }
   try {
     return JSON.parse(content) as unknown;
   } catch {
-    return null;
+    throw new ModelUnavailableError('unparseable reply');
   }
 }

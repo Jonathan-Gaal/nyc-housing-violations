@@ -124,3 +124,12 @@ Per `native_ai/.claude/skills/nextjs-frontend/SKILL.md`:
 ## Assumptions (would invalidate this spec if wrong)
 - The nightly sync never deletes `buildings` rows. True as of `web/lib/loadIntoDb.ts` (upsert-only). If that changes, `ON DELETE CASCADE` will drop reports, which is harmless but means they get regenerated.
 - The cap values are placeholders pending human confirmation.
+
+## Review revisions (optimus-prime, 2026-12-03) — supersede the text above where they differ
+- **Caps are human-approved (2026-12-03):** 20 per user per day, 300 per day global, 10,000 stored rows, refuse at cap. Not placeholders.
+- **Only genuine fallbacks are cached.** Because spec 024 now throws `ModelUnavailableError` for empty, cut-off or unparseable replies, step 7's 503 path covers them and step 8 caches only "the model answered and nothing survived". Oracle (h) covers an unparseable reply: 503 `report_unavailable` and 0 `upsertBuildingReport` calls.
+- **Cache key includes the model:** `getCachedBuildingReport(pool, buildingId, fingerprint, modelId)` matches `model_id = $3` as well, so changing `GROQ_REPORT_MODEL` regenerates on the next request instead of serving the old model's report. A prompt-wording change does not invalidate the cache; accepted.
+- **One response shape:** the zero-violations response (step 4) uses the same `BuildingReportResponse` shape as step 9 (`buildingId`, `isCached: false`, `generatedAt`).
+- **`StoredBuildingReport`** is defined in `web/lib/buildingReportStore.ts` as `{ report: StoredReportBody; modelId: string | null; createdAt: string }`.
+- **Route test** mocks `@/lib/groqClient` by spreading `vi.importActual`, so the real `ModelUnavailableError` class is used for the `instanceof` check.
+- **Extra assertion:** storage full for a new building returns 503 `report_capacity_reached` with no model call.

@@ -152,6 +152,40 @@ describe('computeViolationFingerprint', () => {
   });
 });
 
+describe('review hardening', () => {
+  it('drops non-ASCII digits and ordinal words', () => {
+    const allowed = new Set(['V1']);
+    expect(
+      groundReportStatements(
+        {
+          statements: [
+            { text: 'There were \u0663 open violations.', citedViolationIds: ['V1'] },
+            { text: 'The third inspection found mold.', citedViolationIds: ['V1'] },
+            { text: 'Mold was found.', citedViolationIds: ['V1'] },
+          ],
+        },
+        allowed
+      )
+    ).toEqual([{ text: 'Mold was found.', citedViolationIds: ['V1'] }]);
+  });
+
+  it('a description containing delimiters cannot collide with a different violation set', () => {
+    const twoRows = [
+      { violation_id: 'V1', violation_status: 'Open', current_status: 'NOV SENT OUT', nov_description: 'Heat inadequate' },
+      { violation_id: 'V2', violation_status: 'Open', current_status: 'NOV SENT OUT', nov_description: 'Paint peeling' },
+    ];
+    const oneForgedRow = [
+      {
+        violation_id: 'V1',
+        violation_status: 'Open',
+        current_status: 'NOV SENT OUT',
+        nov_description: 'Heat inadequate\nV2|Open|NOV SENT OUT|Paint peeling',
+      },
+    ];
+    expect(computeViolationFingerprint(oneForgedRow)).not.toBe(computeViolationFingerprint(twoRows));
+  });
+});
+
 describe('selectViolationsForPrompt', () => {
   it('(e) keeps the 150 most recent rows and truncates descriptions', () => {
     const base = Date.UTC(2020, 0, 1);

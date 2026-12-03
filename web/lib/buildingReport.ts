@@ -30,7 +30,8 @@ const NUMBER_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten',
   'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen',
   'nineteen', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety',
-  'hundred', 'thousand', 'million', 'dozen', 'dozens',
+  'hundred', 'thousand', 'million', 'dozen', 'dozens', 'twice', 'thrice',
+  'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth',
 ];
 const COMPARATIVE_TERMS = [
   'score', 'scores', 'scored', 'rating', 'ratings', 'rated', 'rank', 'ranks', 'ranked',
@@ -39,7 +40,8 @@ const COMPARATIVE_TERMS = [
 ];
 const NUMBER_WORD_PATTERN = new RegExp(`\\b(${NUMBER_WORDS.join('|')})\\b`, 'i');
 const COMPARATIVE_TERM_PATTERN = new RegExp(`\\b(${COMPARATIVE_TERMS.join('|')})\\b`, 'i');
-const DIGIT_PATTERN = /\d/;
+// Any Unicode decimal digit, not just ASCII 0-9.
+const DIGIT_PATTERN = /\p{Nd}/u;
 
 export type FingerprintInput = Pick<
   ViolationRow,
@@ -108,14 +110,22 @@ export function buildReportPrompt(selectedViolations: ViolationRow[]): {
   return { system, userMessage };
 }
 
+// Escapes the line and field delimiters so a description containing "\n"
+// or "|" can't make two different violation sets hash the same.
+function escapeFingerprintField(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, '\\n');
+}
+
 export function computeViolationFingerprint(violations: FingerprintInput[]): string {
   const canonical = violations
     .map((row) =>
-      [row.violation_id, row.violation_status ?? '', row.current_status ?? '', row.nov_description ?? ''].join('|')
+      [row.violation_id, row.violation_status ?? '', row.current_status ?? '', row.nov_description ?? '']
+        .map(escapeFingerprintField)
+        .join('|')
     )
     .sort((a, b) => {
-      const idA = a.slice(0, a.indexOf('|'));
-      const idB = b.slice(0, b.indexOf('|'));
+      const idA = a.slice(0, a.search(/(?<!\\)\|/));
+      const idB = b.slice(0, b.search(/(?<!\\)\|/));
       return idA < idB ? -1 : idA > idB ? 1 : 0;
     })
     .join('\n');

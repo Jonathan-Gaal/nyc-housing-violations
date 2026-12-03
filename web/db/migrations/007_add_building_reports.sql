@@ -19,3 +19,9 @@ CREATE TABLE IF NOT EXISTS building_reports (
 );
 CREATE INDEX IF NOT EXISTS idx_building_reports_user_created ON building_reports(generated_by_uid, created_at);
 CREATE INDEX IF NOT EXISTS idx_building_reports_created ON building_reports(created_at);
+
+-- Supabase exposes the public schema through its Data API. With RLS on and
+-- no policies, the anon/authenticated API roles can read nothing here; the
+-- app's server connects as the table owner, which RLS does not restrict.
+-- Reports are premium content and store generator Firebase UIDs.
+ALTER TABLE building_reports ENABLE ROW LEVEL SECURITY;

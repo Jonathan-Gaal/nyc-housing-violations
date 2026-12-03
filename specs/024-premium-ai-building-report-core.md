@@ -115,3 +115,5 @@ Per `native_ai/.claude/skills/nextjs-frontend/SKILL.md`:
 - **Wording:** the grounding filter's parameter is `rawModelOutput` (Groq returns JSON in `message.content`; there is no tool call).
 - **Types:** `computeViolationFingerprint` takes `FingerprintInput` (a `Pick` of `ViolationRow` with `nov_description: string | null`), so oracle (d) type-checks.
 - **Commits:** `groqClient.test.ts` lands with the client in the same commit.
+- **Codex second-opinion fixes (2026-12-03):** the digit rule matches any Unicode decimal digit (`\p{Nd}`), and the number words add `twice`, `thrice` and the ordinals `first`–`tenth`. Fingerprint fields escape `\`, `|` and newlines so a description containing delimiters cannot collide with a different violation set (oracle (d)'s canonical string is unchanged for its inputs).
+- **Known limitation (not fixable in code):** the grounding check proves each statement cites real violations of this building, not that the wording is faithful to them. That is why the panel shows every statement's cited records next to it.

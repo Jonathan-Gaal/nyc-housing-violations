@@ -96,6 +96,16 @@ describe('POST /api/building-report', () => {
     expect(mocks.callGroqStructured).not.toHaveBeenCalled();
   });
 
+  it('premium check failing (DB error) -> 500 JSON and no model call', async () => {
+    const { POST, mocks } = await loadRoute({
+      requirePremiumTier: vi.fn().mockRejectedValue(new Error('db down')),
+    });
+    const response = await POST(post({ buildingId: 'B1' }));
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'Internal server error' });
+    expect(mocks.callGroqStructured).not.toHaveBeenCalled();
+  });
+
   it('(b) free tier -> 403 premium_required and no DB or model work', async () => {
     const { POST, mocks } = await loadRoute({
       requirePremiumTier: vi.fn().mockResolvedValue({ authorized: false, reason: 'not-premium' }),

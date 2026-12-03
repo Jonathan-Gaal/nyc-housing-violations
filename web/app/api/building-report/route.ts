@@ -38,7 +38,13 @@ export interface BuildingReportResponse {
 // verifies the session cookie and the tier. Never trust middleware's
 // cookie-presence check alone.
 export async function POST(request: Request) {
-  const tierResult = await requirePremiumTier();
+  let tierResult: Awaited<ReturnType<typeof requirePremiumTier>>;
+  try {
+    tierResult = await requirePremiumTier();
+  } catch {
+    // e.g. the users-table tier lookup failed: still a JSON error, never a model call.
+    return Response.json({ error: 'Internal server error' }, { status: 500 });
+  }
   if (!tierResult.authorized) {
     const status = tierResult.reason === 'unauthenticated' ? 401 : 403;
     const body =

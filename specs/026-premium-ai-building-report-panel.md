@@ -96,3 +96,9 @@ Per `native_ai/.claude/skills/nextjs-frontend/SKILL.md`:
 - All GREEN: `npm run build`, `npm test -- --run`, `npm run lint`, `npm run type-check`, `npm run e2e:local`, `npm audit`.
 - Git status clean. The human's uncommitted root files are left untouched.
 - Verification Oracle passes: the e2e assertions (a) through (h) and the helper's vitest known answers.
+
+## Review revisions (optimus-prime, 2026-12-03) — supersede the text above where they differ
+- **Mocks match spec 025's contract:** every 200 mock in (d) and (e) is wrapped as `{ report: { ... } }` (`BuildingReportResponse`).
+- **The oracle controls how a card is reached:** the test mocks `/api/auth/me`, `/api/buildings?zip=` (one fixed building, `building_id: 'E2E-BLDG-1'`, zip `10001`), `/api/heatmap`, `/api/violations` and `/api/building-report`, loads `/`, searches zip `10001` and expands the first card. Assertion (c) checks the POST body is `{"buildingId":"E2E-BLDG-1"}`. The test never calls `test.skip`.
+- **Formatting:** `inspection_date` is shown as its first 10 characters (`YYYY-MM-DD`); `generatedAt` is shown with `toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })`.
+- Spec 027 (move landlord/favorites upgrade links onto `buildPremiumUpgradeHref`) stays a follow-up.

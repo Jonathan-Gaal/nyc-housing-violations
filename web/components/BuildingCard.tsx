@@ -7,6 +7,7 @@ import type { BuildingRow, ViolationRow } from "@/lib/queries";
 import { ratingTier, ratingLabel, humanizeDaysOpen, type RatingTier } from "@/lib/format";
 import { ratingToStars } from "@/lib/starRating";
 import StarRating from "@/components/StarRating";
+import BuildingReportPanel from "@/components/BuildingReportPanel";
 import type { LandlordInfo } from "@/lib/landlords";
 import type { LandlordProfile } from "@/lib/landlordProfile";
 import { useAuth } from "@/hooks/useAuth";
@@ -387,6 +388,9 @@ export default function BuildingCard({
           )}
           {!loading && !error && violations && violations.length > 0 && (
             <ViolationTimeline violations={violations} />
+          )}
+          {!loading && !error && violations && violations.length > 0 && (
+            <BuildingReportPanel buildingId={building.building_id} violations={violations} />
           )}
           {!loading && !error && showOnlyRentImpairing && (
             <div className="mb-2 flex items-center justify-between rounded-lg bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 dark:bg-red-950 dark:text-red-300">
